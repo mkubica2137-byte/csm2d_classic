@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cs:Go2D</title>
+  <style>
+    html,body {height:100%;}
+    body { margin:0; background:#181818; color:#eee; font-family:sans-serif; text-align:center;}
+    canvas { background: #222; display: block; margin: 20px auto; border: 2px solid #555;}
+    .menu, .pauseMenu, #cheatPanel {
+      position: absolute; left:0; top:0; width:100vw; height:100vh; background:rgba(20,20,20,0.98);
+      display: flex; flex-direction: column; justify-content: center; align-items: center; z-index:50;
+    }
+    .menuTitle { font-size: 3em; font-weight:bold; margin-bottom: 40px; color:#ffc;}
+    .menuBtn, .pauseBtn, .cheatBtn {
+      margin: 13px 0; font-size:1.4em; padding:12px 40px; border-radius:12px; border:none; background:#333; color:#fff; cursor:pointer; transition:.2s;
+      box-shadow: 0 4px 18px #0007;
+    }
+    .menuBtn:hover, .pauseBtn:hover, .cheatBtn:hover {background:#444; color:#ff0;}
+    .descPanel, .creditsPanel { color:#eee; max-width: 540px; background: #222; border-radius: 15px; padding: 24px 32px;}
+    .creditsPanel {margin-top:30px;}
+    #cheatPanel {
+      background:rgba(5,5,5,0.97);
+      z-index:100;
+    }
+    #cheatPanel input {font-size:1.2em; padding:7px 15px; border-radius:7px; border:1px solid #555; margin:8px 0;}
+    #cheatPanel .cheatBtn {font-size:1.1em; padding:8px 15px;}
+    #cheatPanel .cheatHint {color:#aaa;font-size:.95em;margin:3px 0;}
+    #notif {
+      position:fixed; left:50vw; top:20px; transform:translateX(-50%);
+      background:rgba(40,50,20,0.88); color:#fff; padding:13px 40px; border-radius:17px; z-index:1001; font-size:1.3em;
+      box-shadow:0 6px 24px #000b; pointer-events:none; display:none;
+    }
+    #shopBtn, #unstuckBtn, #restartBtn, #pauseBtn, #cheatsBtn, #saveBtn, #loadBtn, #soundBtn, #volumeSlider {
+      position: fixed; z-index: 10; background: #333; color: #fff; font-size: 18px; border: none;
+      border-radius: 14px; padding: 12px 28px; box-shadow: 0 4px 18px #0008; opacity: 0.88; cursor: pointer; transition: opacity 0.2s;
+    }
+    #shopBtn { right: 32px; bottom: 32px; }
+    #unstuckBtn { left: 32px; bottom: 32px;}
+    #restartBtn { left: 50%; bottom: 32px; transform: translateX(-50%);}
+    #pauseBtn  { right:32px; top:32px;}
+    #cheatsBtn { right:32px; top:80px;}
+    #saveBtn { left: 32px; top:32px;}
+    #loadBtn { left: 32px; top:80px;}
+    #soundBtn { left:32px; top:128px;}
+    #volumeSlider { left:32px; top:176px; background:transparent; border:none;}
+    #shopBtn:hover, #unstuckBtn:hover, #restartBtn:hover, #pauseBtn:hover, #cheatsBtn:hover, #saveBtn:hover, #loadBtn:hover, #soundBtn:hover { opacity:1; background: #444;}
+    #cheatsEnabled {
+      position:fixed; right:20px; top:160px; background:#c22; color:#fff; font-weight:bold; font-size:1.04em; z-index:100; border-radius:8px; padding:5px 18px; display:none;
+      box-shadow:0 5px 20px #0006;
+    }
+    #shopOverlay {
+      position: absolute; left:0; top:0; width:100%; height:100%;
+      background: rgba(10,10,10,0.93); color: #fff; font-size: 22px; display: none;
+      z-index: 3; justify-content: center; align-items: center; flex-direction:column;
+    }
+    #shopOverlay button {
+      font-size: 18px; margin: 6px 0; padding: 8px 24px; background: #444; color: #fff; border: none; border-radius: 7px;
+      cursor:pointer;
+    }
+    #shopOverlay .owned { color: #6f6; }
+    #shopOverlay .equip { color: #0ff; }
+    #shopScroll {
+      max-height: 400px;
+      overflow-y: auto;
+      margin-bottom: 18px;
+    }
+    #shopTabs {
+      margin-bottom: 14px;
+    }
+    #shopTabs button {
+      background: #222;
+      color: #fff;
+      border: none;
+      padding: 7px 24px;
+      margin-right: 7px;
+      border-radius: 7px;
+      font-size: 17px;
+      cursor: pointer;
+    }
+    #shopTabs button.sel {
+      background: #444;
+      color: #ff0;
+    }
+    #volumeSlider { width:120px; }
+    @media (max-width:900px) {
+      #shopBtn, #unstuckBtn, #restartBtn, #pauseBtn, #cheatsBtn, #saveBtn, #loadBtn, #soundBtn, #volumeSlider { font-size: 14px; padding: 8px 12px;}
+      .menuTitle {font-size:2em;}
+    }
+  </style>
+</head>
+<body>
+<!-- Menus and overlays -->
+<div id="mainMenu" class="menu" style="display:flex;">
+  <div class="menuTitle">Topdown 2D Shooter: Ultimate Edition</div>
+  <button class="menuBtn" onclick="startGame()">Play</button>
+  <button class="menuBtn" onclick="start2PlayerGame()">2 Player Mode</button> <!-- New button -->
+  <button class="menuBtn" onclick="showInstructions()">Instructions</button>
+  <button class="menuBtn" onclick="showCheatPanel()">Cheats</button>
+  <button class="menuBtn" onclick="showCredits()">Credits</button>
+</div>
+<div id="pauseMenu" class="pauseMenu" style="display:none;">
+  <div class="menuTitle">Paused</div>
+  <button class="pauseBtn" onclick="resumeGame()">Resume</button>
+  <button class="pauseBtn" onclick="resetGame();resumeGame();">Restart</button>
+  <button class="pauseBtn" onclick="toMainMenu()">Quit to Menu</button>
+  <button class="pauseBtn" onclick="showCheatPanel()">Cheats</button>
+</div>
+<div id="descPanel" class="descPanel" style="display:none;">
+  <h2>How to Play</h2>
+  <ul style="text-align:left;line-height:1.6;font-size:1.12em;">
+    <li>WASD = Move</li>
+    <li>Mouse = Aim</li>
+    <li>Left Click = Shoot</li>
+    <li>B or Shop = Shop</li>
+    <li>1-9, [ , ] = Select/Scroll weapons</li>
+    <li>G / E = Use equipment</li>
+    <li>Unstuck, Restart, Pause = Buttons or hotkeys</li>
+    <li>ESC = Pause Menu</li>
+  </ul>
+  <button class="menuBtn" onclick="hidePanel('descPanel')">Close</button>
+</div>
+<div id="creditsPanel" class="creditsPanel" style="display:none;">
+  <h2>Credits</h2>
+  <div>Game concept/code: <b>oko01pl</b></div>
+  <div>Vibe coding help: <b>kacper</b></div>
+  <div>Inspired by CS:GO and classic arcade shooters.</div>
+  <div>HTML5, Canvas, JavaScript. <br>Enjoy!</div>
+  <button class="menuBtn" onclick="hidePanel('creditsPanel')">Close</button>
+</div>
+<div id="cheatPanel" style="display:none;">
+  <div style="font-size:2em;margin-bottom:12px;">Cheats</div>
+  <div style="margin-bottom:10px;">Click a cheat or type code and press Enter:</div>
+  <input id="cheatInput" type="text" placeholder="Type cheat code..." style="margin-bottom:18px;">
+  <div id="cheatBtns"></div>
+  <div style="margin-top:18px;"><button class="menuBtn" onclick="hidePanel('cheatPanel')">Close</button></div>
+</div>
+<div id="notif"></div>
+<div id="cheatsEnabled">CHEATS ENABLED</div>
+<div id="shopOverlay" style="display:none; position:fixed;">
+  <div id="shopTabs">
+    <button id="gunsTab" class="sel">Weapons</button>
+    <button id="equipTab">Equipment</button>
+  </div>
+  <div id="shopScroll"></div>
+  <button onclick="closeShop()">Close (ESC/B)</button>
+</div>
+<button id="shopBtn" onclick="toggleShop()" style="display:none;">Shop</button>
+<button id="loadBtn" onclick="document.getElementById('loadInput').click();" style="display:none;">Load</button>
+<button id="saveBtn" onclick="saveGame()" style="display:none;">Save</button>
+<button id="unstuckBtn" onclick="unstuckPlayer()" style="display:none;">Unstuck</button>
+<button id="restartBtn" onclick="resetGame()" style="display:none;">Restart</button>
+<button id="pauseBtn" onclick="pauseMenu()" style="display:none;">Pause</button>
+<button id="cheatsBtn" onclick="showCheatPanel()" style="display:none;">Cheats</button>
+<button id="soundBtn" onclick="toggleSound()" style="display:none;">🔈</button>
+<input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.7" style="display:none; width:120px;">
+<input type="file" id="loadInput" style="display:none;" accept=".txt">
+<canvas id="game" width="1300" height="800" style="display:none;"></canvas>
+<script>
+const VERSION = "v2.0.0";
+
+// === GAME CONSTANTS & ARRAYS ===
+const ZONE_W = 1300, ZONE_H = 800, PLAYER_RADIUS = 18, PLAYER_SPEED = 5, BOT_RADIUS = 18, BOT_PER_ZONE = 4, OBSTACLE_COUNT = 4;
+const INV_SLOTS_VIEW = 7, BOT_SPEED = 3.2, BULLET_RADIUS = 5, BULLET_SPEED = 14, BOT_SHOOT_COOLDOWN = 900, BOT_VIEW_DIST = 1020;
+const WEAPONS = [
+  { name:'Pistol', cost:0, dmg:35, fireRate:18, spread:0.07, bullets:1, mag:12, reload:40, color:'#fff', type:'pistol'},
+  { name:'Desert Eagle', cost:900, dmg:62, fireRate:30, spread:0.09, bullets:1, mag:7, reload:45, color:'#fd6', type:'pistol'},
+  { name:'Dualies', cost:1200, dmg:22, fireRate:10, spread:0.13, bullets:2, mag:20, reload:39, color:'#ccf', type:'pistol'},
+  { name:'Five-Seven', cost:800, dmg:28, fireRate:12, spread:0.10, bullets:1, mag:14, reload:39, color:'#aff', type:'pistol'},
+  { name:'Revolver', cost:700, dmg:72, fireRate:60, spread:0.13, bullets:1, mag:8, reload:53, color:'#eee', type:'pistol'},
+  { name:'Auto Pistol', cost:1200, dmg:23, fireRate:5, spread:0.15, bullets:1, mag:20, reload:33, color:'#ccf', type:'pistol'},
+  { name:'SMG', cost:1500, dmg:18, fireRate:6, spread:0.13, bullets:1, mag:30, reload:30, color:'#0ff', type:'smg'},
+  { name:'MP5', cost:1600, dmg:20, fireRate:6, spread:0.12, bullets:1, mag:30, reload:30, color:'#9cf', type:'smg'},
+  { name:'UMP-45', cost:1200, dmg:25, fireRate:9, spread:0.13, bullets:1, mag:25, reload:32, color:'#bbb', type:'smg'},
+  { name:'P90', cost:2350, dmg:17, fireRate:5, spread:0.18, bullets:1, mag:50, reload:37, color:'#ffb', type:'smg'},
+  { name:'MP7', cost:1700, dmg:19, fireRate:7, spread:0.11, bullets:1, mag:30, reload:30, color:'#6cf', type:'smg'},
+  { name:'FAMAS', cost:2250, dmg:28, fireRate:7, spread:0.11, bullets:1, mag:25, reload:32, color:'#fcf', type:'rifle'},
+  { name:'M4A4', cost:3100, dmg:33, fireRate:6, spread:0.08, bullets:1, mag:30, reload:36, color:'#fff', type:'rifle'},
+  { name:'AK-47', cost:2700, dmg:37, fireRate:7, spread:0.09, bullets:1, mag:30, reload:37, color:'#f96', type:'rifle'},
+  { name:'Galil', cost:2000, dmg:30, fireRate:7, spread:0.12, bullets:1, mag:35, reload:36, color:'#c96', type:'rifle'},
+  { name:'SG 553', cost:3000, dmg:32, fireRate:6, spread:0.08, bullets:1, mag:30, reload:36, color:'#fff', type:'rifle'},
+  { name:'AUG', cost:3300, dmg:31, fireRate:6, spread:0.08, bullets:1, mag:30, reload:36, color:'#fff', type:'rifle'},
+  { name:'AWP', cost:4750, dmg:150, fireRate:70, spread:0.03, bullets:1, mag:5, reload:64, color:'#fff', type:'sniper'},
+  { name:'Sawed-Off', cost:1100, dmg:60, fireRate:20, spread:0.2, bullets:8, mag:7, reload:45, color:'#fa6', type:'shotgun'},
+  { name:'XM1014', cost:2000, dmg:22, fireRate:7, spread:0.18, bullets:7, mag:7, reload:38, color:'#faf', type:'shotgun'},
+  { name:'M249', cost:5200, dmg:32, fireRate:5, spread:0.13, bullets:1, mag:100, reload:70, color:'#ff0', type:'mg'},
+  { name:'Knife', cost:0, dmg:50, fireRate:12, spread:0.0, bullets:1, mag:999, reload:0, color:'#fff', type:'melee', melee:true, range:40},
+  { name:'Banana Gun', cost:800, dmg:17, fireRate:9, spread:0.17, bullets:1, mag:8, reload:30, color:'#ff6', type:'fun'},
+    { name:'Bazooka',cost: 8000,dmg: 120,fireRate: 50,spread: 0.06,bullets: 1,mag: 3,reload: 90,color: '#fa4',type: 'explosive',explosive: true},
+];
+const EQUIPMENT = [
+  { name:'Frag Grenade', cost:400, type:'grenade', color:'#fd2', effect:'explosion', count:1 },
+  { name:'Flashbang', cost:250, type:'grenade', color:'#fff', effect:'flash', count:1 },
+  { name:'Smoke Grenade', cost:300, type:'grenade', color:'#bbb', effect:'smoke', count:1 },
+  { name:'Molotov', cost:600, type:'grenade', color:'#f50', effect:'fire', count:1 },
+  { name:'Medkit', cost:100, type:'medkit', color:'#4f4', effect:'heal', count:1 },
+  { name:'Kevlar Vest', cost:650, type:'armor', color:'#88c', effect:'armor', count:1 },
+  { name:'Tactical Shield', cost:2000, type:'shield', color:'#acf', effect:'shield', count:1 }
+];
+// 1. Village blueprint (relative positions, door, and id)
+const VILLAGE_BLUEPRINT = [
+  { x: 400, y: 200, w: 80, h: 80, door: { x: 440, y: 280, width: 16, height: 8 }, houseId: 1 },
+  { x: 600, y: 220, w: 90, h: 75, door: { x: 645, y: 295, width: 18, height: 8 }, houseId: 2 },
+  { x: 500, y: 400, w: 100, h: 100, door: { x: 550, y: 495, width: 20, height: 10 }, houseId: 3 },
+  { x: 700, y: 350, w: 85, h: 95, door: { x: 742, y: 440, width: 15, height: 8 }, houseId: 4 },
+  { x: 350, y: 370, w: 75, h: 70, door: { x: 387, y: 440, width: 14, height: 7 }, houseId: 5 },
+];
+// Sound system
+let soundEnabled = true;
+let soundVolume = 0.7;
+const reloadSound = new Audio('reload.mp3'); // or your URL
+reloadSound.volume = soundVolume;
+const fireSounds = [
+  new Audio('fire.mp3'),
+  new Audio('fire1.mp3')
+];
+fireSounds.forEach(snd => snd.volume = soundVolume);
+
+function start2PlayerGame() {
+  twoPlayerMode = true;
+  inGame = true;
+  paused = false;
+  mainMenuDOM.style.display = 'none';
+  canvas.style.display = 'block';
+  setBtnsVisible(true);
+  resetGame();
+  resetPlayer2(); // Ensure player2 is ready
+  requestAnimationFrame(loop);
+}
+
+function resetPlayer2() {
+  player2 = {
+    x: ZONE_W/2 + 120, y: ZONE_H/2, dir:0, alive:true, hp:100, armor:0, zone:{x:0,y:0},score:0,
+    inventory:[0], weaponIndex:0, inventoryScroll:0,
+    ammo: Array(WEAPONS.length).fill(0), equip:[], equipCounts:Array(EQUIPMENT.length).fill(0),
+    fireTimer:0, reloadTimer:0, activeEquip:null
+  };
+  player2.ammo[0] = WEAPONS[0].mag;
+}
+
+// --- CHEAT CODES ---
+const CHEAT_CODES = [
+  {code:'godmode', label:'Godmode (∞ HP)', desc:'Player becomes invincible', fn:()=>{ cheats.godmode = !cheats.godmode; notify('Godmode: '+(cheats.godmode?'ON':'OFF')); }},
+  {code:'infiniteammo', label:'Infinite Ammo', desc:'Unlimited ammo for all guns', fn:()=>{ cheats.infiniteammo = !cheats.infiniteammo; notify('Infinite Ammo: '+(cheats.infiniteammo?'ON':'OFF'));}},
+  {code:'giveallguns', label:'Give All Guns', desc:'Unlocks and fills inventory with all guns', fn:()=>{ if (!player) return; player.inventory = Array.from(Array(WEAPONS.length).keys()); for (let i=0;i<WEAPONS.length;i++) player.ammo[i]=WEAPONS[i].mag; notify('All guns unlocked!');}},
+  {code:'rich', label:'Rich (99999 Points)', desc:'Gives tons of points', fn:()=>{ if (player) player.score=99999; notify('RICH!');}},
+  {code:'superbot', label:'Super Bots', desc:'Bots become super strong/fast', fn:()=>{ cheats.superbot = !cheats.superbot; notify('SuperBots: '+(cheats.superbot?'ON':'OFF'));}},
+  {code:'nobots', label:'No Bots', desc:'Removes all bots in current zone', fn:()=>{ if(player){let cz=getZone(player.zone.x,player.zone.y);cz.bots.forEach(b=>b.alive=false);notify('All bots removed!');}}},
+  {code:'fastfire', label:'Fast Fire', desc:'All guns fire super fast', fn:()=>{ cheats.fastfire = !cheats.fastfire; notify('FastFire: '+(cheats.fastfire?'ON':'OFF'));}},
+  {code:'unlockfun', label:'Unlock Fun Guns', desc:'Unlocks all fun/exotic weapons', fn:()=>{ if(!player)return; for(let i=0;i<WEAPONS.length;i++) if(['fun','exotic'].includes(WEAPONS[i].type)&&!player.inventory.includes(i)) player.inventory.push(i); notify('Fun/exotic guns unlocked!');}},
+  {code:'heal', label:'Heal', desc:'Restores HP and armor', fn:()=>{if(player){player.hp=100;player.armor=100;}notify('Healed!');}},
+  {code:'bigboom', label:'Big Boom', desc:'Random explosions', fn:()=>{ if(player){ for(let j=0;j<5;j++){let x=100+Math.random()*600,y=100+Math.random()*400;equipsOnMap.push({x,y,dir:0,color:'#fa0',effect:'explosion',timer:2,radius:38,owner:'player'});} notify('BOOM!');}}},
+];
+let player, zones, bullets, equipsOnMap, currentZoneKey, key = {}, mouse = {x:0,y:0,down: false},
+  shopOpen = false, shopTab = 'guns', paused = false, inGame = false, cheats = {}, cheatActive = false,
+  notifTimeout = null;
+
+let twoPlayerMode = false;
+let player2 = {
+  x: ZONE_W/2 + 100, y: ZONE_H/2, dir:0, alive:true, hp:100, armor:0, zone:{x:0,y:0},score:0,
+  inventory:[0], weaponIndex:0, inventoryScroll:0,
+  ammo:Array(WEAPONS.length).fill(0), equip:[], equipCounts:Array(EQUIPMENT.length).fill(0),
+  fireTimer:0, reloadTimer:0, activeEquip:null
+};
+player2.ammo[0] = WEAPONS[0].mag;
+// === DOM ELEMENTS ===
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d'), shopBtnDOM = document.getElementById('shopBtn'),
+  unstuckBtnDOM = document.getElementById('unstuckBtn'), restartBtnDOM = document.getElementById('restartBtn'),
+  pauseBtnDOM = document.getElementById('pauseBtn'), cheatsBtnDOM = document.getElementById('cheatsBtn'),
+  mainMenuDOM = document.getElementById('mainMenu'), pauseMenuDOM = document.getElementById('pauseMenu'),
+  descPanelDOM = document.getElementById('descPanel'), creditsPanelDOM = document.getElementById('creditsPanel'),
+  cheatPanelDOM = document.getElementById('cheatPanel'), cheatInputDOM = document.getElementById('cheatInput'),
+  cheatBtnsDOM = document.getElementById('cheatBtns'), notifDOM = document.getElementById('notif'),
+  cheatsEnabledDOM = document.getElementById('cheatsEnabled'), shopOverlayDOM = document.getElementById('shopOverlay'),
+  shopTabsDOM = document.getElementById('shopTabs'), shopScrollDOM = document.getElementById('shopScroll'),
+  gunsTabDOM = document.getElementById('gunsTab'), equipTabDOM = document.getElementById('equipTab'),
+  soundBtnDOM = document.getElementById('soundBtn'), volumeSliderDOM = document.getElementById('volumeSlider');
+// ==== UTILITY ====
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function dist(a,b){let dx=a.x-b.x,dy=a.y-b.y;return Math.hypot(dx,dy);}
+function circleRectCollide(cx,cy,r,x,y,w,h){
+  let dx = Math.max(x-cx,0,cx-(x+w)), dy = Math.max(y-cy,0,cy-(y+h));
+  return dx*dx+dy*dy < r*r;
+}
+function lineOfSight(a, b, obsArr) {
+  for (let obs of obsArr) {
+    let corners = [
+      [obs.x, obs.y],[obs.x+obs.w,obs.y],[obs.x,obs.y+obs.h],[obs.x+obs.w,obs.y+obs.h]
+    ];
+    for (let i=0;i<4;i++) {
+      let x1 = a.x, y1 = a.y, x2 = b.x, y2 = b.y;
+      let x3 = corners[i][0], y3 = corners[i][1], x4 = corners[(i+1)%4][0], y4 = corners[(i+1)%4][1];
+      let denom = (x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);
+      if (denom === 0) continue;
+      let px = ((x1*y2-y1*x2)*(x3-x4)-(x1-x2)*(x3*y4-y3*x4))/denom;
+      let py = ((x1*y2-y1*x2)*(y3-y4)-(y1-y2)*(x3*y4-y3*x4))/denom;
+      if (px>=Math.min(x1,x2)&&px<=Math.max(x1,x2)&&px>=Math.min(x3,x4)&&px<=Math.max(x3,x4)&&
+          py>=Math.min(y1,y2)&&py<=Math.max(y1,y2)&&py>=Math.min(y3,y4)&&py<=Math.max(y3,y4))
+        return false;
+    }
+  }
+  return true;
+}
+// --- ZONE SYSTEM ---
+function getZone(x, y) {
+  let k = x + ',' + y;
+  if (zones[k]) return zones[k];
+
+  let obs = [];
+  // 10% chance for a village in this zone
+  let hasVillage = Math.random() < 0.10;
+  if (hasVillage) {
+    for (let house of VILLAGE_BLUEPRINT) {
+      obs.push({
+        ...house,
+        isHouse: true,
+        inside: false // unused, could be used for locked/visited, etc.
+      });
+    }
+  }
+
+  // Normal obstacles
+  for (let i = 0; i < OBSTACLE_COUNT; i++) {
+    let w = 70 + Math.random() * 100,
+        h = 70 + Math.random() * 100;
+    let ox = 60 + Math.random() * (ZONE_W - 160),
+        oy = 60 + Math.random() * (ZONE_H - 180);
+    obs.push({ x: ox, y: oy, w: w, h: h });
+  }
+
+  let bots = [];
+  for (let i = 0; i < BOT_PER_ZONE; i++) {
+    let bx = 80 + Math.random() * (ZONE_W - 160),
+        by = 80 + Math.random() * (ZONE_H - 160);
+    bots.push({ x: bx, y: by, zoneX: x, zoneY: y, hp: 70, alive: true, dir: 0, shootCD: 0 });
+  }
+
+  zones[k] = { obstacles: obs, bots: bots };
+  return zones[k];
+}
+// === MENU & CHEAT UI ===
+function renderCheatBtns(){
+  cheatBtnsDOM.innerHTML='';
+  CHEAT_CODES.forEach((c,idx)=>{
+    let btn = document.createElement('button');
+    btn.innerText = c.label;
+    btn.className = 'cheatBtn';
+    btn.onclick = ()=>{ c.fn(); cheatActive=true; cheatsEnabledDOM.style.display='block';};
+    cheatBtnsDOM.appendChild(btn);
+    let hint = document.createElement('div'); hint.className='cheatHint'; hint.innerText=c.desc; cheatBtnsDOM.appendChild(hint);
+  });
+}
+cheatInputDOM.onkeydown = function(e){
+  if(e.key==='Enter'){ let code = cheatInputDOM.value.trim().toLowerCase();
+    let c = CHEAT_CODES.find(a=>a.code===code); if(c){ c.fn(); cheatActive=true; cheatsEnabledDOM.style.display='block'; cheatInputDOM.value='';} else notify('Invalid cheat code!'); }
+};
+function showPanel(id){ document.getElementById(id).style.display='flex'; }
+function hidePanel(id){ document.getElementById(id).style.display='none'; }
+function showInstructions(){ hidePanel('mainMenu'); showPanel('descPanel'); }
+function showCredits(){ hidePanel('mainMenu'); showPanel('creditsPanel'); }
+function showCheatPanel(){ hidePanel('mainMenu'); hidePanel('pauseMenu'); cheatPanelDOM.style.display='flex'; cheatInputDOM.value=''; renderCheatBtns();}
+function pauseMenu(){ if(!inGame)return; paused=true; pauseMenuDOM.style.display='flex'; }
+function resumeGame(){ paused=false; pauseMenuDOM.style.display='none'; }
+function toMainMenu(){ inGame=false; paused=false; mainMenuDOM.style.display='flex'; canvas.style.display='none'; setBtnsVisible(false); pauseMenuDOM.style.display='none'; shopOverlayDOM.style.display='none'; }
+function setBtnsVisible(v){ 
+  let disp = v?'':'none'; 
+  shopBtnDOM.style.display=unstuckBtnDOM.style.display=restartBtnDOM.style.display=
+    pauseBtnDOM.style.display=cheatsBtnDOM.style.display=
+    document.getElementById('saveBtn').style.display=
+    document.getElementById('loadBtn').style.display=
+    soundBtnDOM.style.display=
+    volumeSliderDOM.style.display=disp;
+}
+// === SOUND ===
+function playSound(audio) {
+  if (soundEnabled) {
+    audio.volume = soundVolume;
+    audio.currentTime = 0;
+    audio.play();
+  }
+}
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  soundBtnDOM.innerText = soundEnabled ? "🔈" : "🔇";
+}
+volumeSliderDOM.addEventListener('input', function(e) {
+  soundVolume = parseFloat(e.target.value);
+  fireSounds.forEach(snd => snd.volume = soundVolume);
+});
+// === SHOP UI ===
+gunsTabDOM.onclick = ()=>{ shopTab='guns'; renderShop(); }
+equipTabDOM.onclick = ()=>{ shopTab='equip'; renderShop(); }
+function toggleShop() {
+  if (shopOpen) closeShop();
+  else openShop();
+}
+function openShop() {
+  shopOpen = true;
+  shopOverlayDOM.style.display = "flex";
+  renderShop();
+}
+function closeShop() {
+  shopOpen = false;
+  shopOverlayDOM.style.display = "none";
+}
+function buyWeapon(idx) {
+  if (!player.inventory.includes(idx) && player.score >= WEAPONS[idx].cost) {
+    player.inventory.push(idx);
+    player.ammo[idx] = WEAPONS[idx].mag;
+    player.score -= WEAPONS[idx].cost;
+    player.weaponIndex = player.inventory.length-1;
+    renderShop();
+  }
+}
+function buyEquip(idx) {
+  if (player.score < EQUIPMENT[idx].cost) return;
+  player.score -= EQUIPMENT[idx].cost;
+  if (!player.equip.includes(idx)) player.equip.push(idx);
+  player.equipCounts[idx] = (player.equipCounts[idx]||0)+EQUIPMENT[idx].count;
+  renderShop();
+}
+function renderShop() {
+  gunsTabDOM.className = shopTab==='guns'?'sel':'';
+  equipTabDOM.className = shopTab==='equip'?'sel':'';
+  shopScrollDOM.innerHTML = '';
+  if (shopTab==='guns') {
+    WEAPONS.forEach((w,i)=>{
+      let owned = player.inventory.includes(i);
+      let btn = document.createElement("button");
+      btn.innerText = (owned?"[Owned] ":"[Buy] ")+w.name+" ($"+w.cost+")";
+      btn.style.color = w.color;
+      if (owned) {
+        btn.disabled = true;
+        btn.className = "owned";
+      } else if (player.score < w.cost) {
+        btn.disabled = true;
+      } else {
+        btn.onclick = ()=>buyWeapon(i);
+      }
+      shopScrollDOM.appendChild(btn);
+    });
+  } else {
+    EQUIPMENT.forEach((e,i)=>{
+      let owned = player.equip && player.equip.includes(i);
+      let btn = document.createElement("button");
+      let cnt = player.equipCounts ? (player.equipCounts[i]||0) : 0;
+      btn.innerText = (owned?"[Have "+cnt+"] ":"[Buy] ")+e.name+" ($"+e.cost+")";
+      btn.style.color = e.color;
+      if (player.score < e.cost) btn.disabled = true;
+      else btn.onclick = ()=>buyEquip(i);
+      shopScrollDOM.appendChild(btn);
+    });
+  }
+}
+// --- PLAYER PUSH AWAY FROM WALLS ---
+function resolvePlayerWallStuck() {
+  let cz = getZone(player.zone.x, player.zone.y);
+  for (let iter=0; iter<6; iter++) {
+    let stuck = false;
+    for (let obs of cz.obstacles) {
+      let nearestX = clamp(player.x, obs.x, obs.x+obs.w);
+      let nearestY = clamp(player.y, obs.y, obs.y+obs.h);
+      let dx = player.x - nearestX, dy = player.y - nearestY;
+      let dist2 = dx*dx + dy*dy;
+      if (dist2 < PLAYER_RADIUS*PLAYER_RADIUS) {
+        stuck = true;
+        let distVal = Math.sqrt(dist2) || 0.01;
+        let overlap = PLAYER_RADIUS - distVal + 0.5;
+        let pushX = dx / distVal * overlap;
+        let pushY = dy / distVal * overlap;
+        if (!isFinite(pushX)) pushX = 0.5*(Math.random()-0.5);
+        if (!isFinite(pushY)) pushY = 0.5*(Math.random()-0.5);
+        player.x += pushX;
+        player.y += pushY;
+      }
+    }
+    if (!stuck) break;
+  }
+}
+// --- UNSTUCK BUTTON FUNCTION ---
+function unstuckPlayer() {
+  let cz = getZone(player.zone.x, player.zone.y);
+  let safe = true;
+  for (let obs of cz.obstacles)
+    if (circleRectCollide(player.x, player.y, PLAYER_RADIUS, obs.x, obs.y, obs.w, obs.h))
+      safe = false;
+  if (safe) return;
+  let found = false;
+  let maxRadius = 120, step = 10;
+  for (let r = step; r <= maxRadius; r += step) {
+    for (let angle = 0; angle < 2*Math.PI; angle += Math.PI/12) {
+      let tx = player.x + r*Math.cos(angle);
+      let ty = player.y + r*Math.sin(angle);
+      if (tx < PLAYER_RADIUS || ty < PLAYER_RADIUS || tx > ZONE_W-PLAYER_RADIUS || ty > ZONE_H-PLAYER_RADIUS) continue;
+      let collides = false;
+      for (let obs of cz.obstacles)
+        if (circleRectCollide(tx, ty, PLAYER_RADIUS, obs.x, obs.y, obs.w, obs.h))
+          collides = true;
+      if (!collides) {
+        player.x = tx; player.y = ty; found = true; return;
+      }
+    }
+  }
+  player.x = ZONE_W/2; player.y = ZONE_H/2;
+}
+// --- INVENTORY SCROLL ---
+function scrollInventory(dir) {
+  let max = Math.max(0, player.inventory.length - INV_SLOTS_VIEW);
+  player.inventoryScroll = clamp(player.inventoryScroll + dir, 0, max);
+}
+// --- EQUIPMENT USAGE ---
+function useEquipment() {
+  for (let i = 0; i < player.equip.length; ++i) {
+    let idx = player.equip[i];
+    let cnt = player.equipCounts[idx];
+    if (cnt>0) {
+      let e = EQUIPMENT[idx];
+      if (e.type === 'medkit') {
+        if (player.hp < 100) {
+          player.hp = Math.min(100, player.hp + 50);
+          player.equipCounts[idx]--;
+          break;
+        }
+      } else if (e.type === 'armor') {
+        if (player.armor < 100) {
+          player.armor = Math.min(100, player.armor + 50);
+          player.equipCounts[idx]--;
+          break;
+        }
+      } else {
+        let px = player.x + Math.cos(player.dir)*32;
+        let py = player.y + Math.sin(player.dir)*32;
+        equipsOnMap.push({
+          x: px, y: py, dir: player.dir, type: e.type, effect: e.effect, timer: 48, radius: 22, color: e.color, owner: 'player'
+        });
+        player.equipCounts[idx]--;
+        break;
+      }
+    }
+  }
+}
+// --- GAME ---
+function resetGame() {
+  player = {
+    x: ZONE_W/2, y: ZONE_H/2, dir:0, alive:true, hp:100, armor:0, zone:{x:0,y:0},score:0,
+    inventory:[0], weaponIndex:0, inventoryScroll:0,
+    ammo:Array(WEAPONS.length).fill(0), equip:[], equipCounts:Array(EQUIPMENT.length).fill(0),
+    fireTimer:0, reloadTimer:0, activeEquip:null
+  };
+  player.ammo[0] = WEAPONS[0].mag;
+  player2 = {
+    x: ZONE_W/2 + 100, y: ZONE_H/2, dir:0, alive:true, hp:100, armor:0, zone:{x:0,y:0},score:0,
+    inventory:[0], weaponIndex:0, inventoryScroll:0,
+    ammo:Array(WEAPONS.length).fill(0), equip:[], equipCounts:Array(EQUIPMENT.length).fill(0),
+    fireTimer:0, reloadTimer:0, activeEquip:null
+  };
+  player2.ammo[0] = WEAPONS[0].mag;
+  zones = {};
+  currentZoneKey = '0,0';
+  bullets = [];
+  equipsOnMap = [];
+}
+function saveGame() {
+  const state = {
+    player,
+    zones
+  };
+  const blob = new Blob([JSON.stringify(state)], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "2dcsgo_save.txt";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 0);
+  notify("Game saved!");
+}
+document.getElementById('loadInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const state = JSON.parse(ev.target.result);
+      if (state.player && state.zones) {
+        player = state.player;
+        zones = state.zones;
+        bullets = [];
+        equipsOnMap = [];
+        notify("Game loaded!");
+      } else {
+        notify("Invalid save file!");
+      }
+    } catch (err) {
+      notify("Error loading save file!");
+    }
+  };
+  reader.readAsText(file);
+});
+// === GAMEPAD SUPPORT ===
+
+// State for player 2 gamepad
+let gamepadIndex = null;
+
+// Try to detect gamepad connection
+window.addEventListener("gamepadconnected", function(e) {
+  gamepadIndex = e.gamepad.index;
+  notify("Gamepad connected!");
+});
+window.addEventListener("gamepaddisconnected", function(e) {
+  if (gamepadIndex === e.gamepad.index) {
+    gamepadIndex = null;
+    notify("Gamepad disconnected!");
+  }
+});
+
+// Returns latest gamepad controls for player 2
+function getGamepadControls() {
+  let pads = navigator.getGamepads();
+  let pad = gamepadIndex !== null ? pads[gamepadIndex] : pads[0];
+  if (!pad) return null;
+  return {
+    leftX: pad.axes[0],   // left stick X
+    leftY: pad.axes[1],   // left stick Y
+    rightX: pad.axes[2],  // right stick X
+    rightY: pad.axes[3],  // right stick Y
+    shoot: pad.buttons[7]?.pressed || pad.buttons[0]?.pressed, // RT or A
+    reload: pad.buttons[2]?.pressed, // X/Square
+    use: pad.buttons[3]?.pressed, // Y/Triangle
+    inventoryLeft: pad.buttons[4]?.pressed, // LB
+    inventoryRight: pad.buttons[5]?.pressed // RB
+  };
+}
+
+// Example: Use in your game loop for player 2
+function updatePlayer2Movement() {
+  let controls = getGamepadControls();
+  if (!controls || !player2.alive) return;
+
+  // === MOVEMENT ===
+  let dx = controls.leftX, dy = controls.leftY;
+  let cz = getZone(player2.zone.x, player2.zone.y);
+
+  if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+    let len = Math.hypot(dx, dy);
+    if (len > 0.2) {
+      dx /= len; dy /= len;
+      let nx = player2.x + dx * PLAYER_SPEED, ny = player2.y + dy * PLAYER_SPEED;
+      let canMove = true;
+      for (let obs of cz.obstacles)
+        if (circleRectCollide(nx, ny, PLAYER_RADIUS, obs.x, obs.y, obs.w, obs.h)) canMove = false;
+      if (canMove) { player2.x = nx; player2.y = ny; }
+    }
+  }
+
+  // === ZONE TRANSITION ===
+  let movedZone = false;
+  if (player2.x < 0) { player2.zone.x--; player2.x += ZONE_W; movedZone = true; }
+  if (player2.y < 0) { player2.zone.y--; player2.y += ZONE_H; movedZone = true; }
+  if (player2.x > ZONE_W) { player2.zone.x++; player2.x -= ZONE_W; movedZone = true; }
+  if (player2.y > ZONE_H) { player2.zone.y++; player2.y -= ZONE_H; movedZone = true; }
+  if (movedZone) cz = getZone(player2.zone.x, player2.zone.y);
+
+  // === PUSH OUT OF OBSTACLES ===
+  for (let iter = 0; iter < 6; iter++) {
+    let stuck = false;
+    for (let obs of cz.obstacles) {
+      let nearestX = clamp(player2.x, obs.x, obs.x + obs.w);
+      let nearestY = clamp(player2.y, obs.y, obs.y + obs.h);
+      let ddx = player2.x - nearestX, ddy = player2.y - nearestY;
+      let dist2 = ddx * ddx + ddy * ddy;
+      if (dist2 < PLAYER_RADIUS * PLAYER_RADIUS) {
+        stuck = true;
+        let distVal = Math.sqrt(dist2) || 0.01;
+        let overlap = PLAYER_RADIUS - distVal + 0.5;
+        let pushX = ddx / distVal * overlap;
+        let pushY = ddy / distVal * overlap;
+        if (!isFinite(pushX)) pushX = 0.5 * (Math.random() - 0.5);
+        if (!isFinite(pushY)) pushY = 0.5 * (Math.random() - 0.5);
+        player2.x += pushX;
+        player2.y += pushY;
+      }
+    }
+    if (!stuck) break;
+  }
+
+  // === AIMING ===
+  if (Math.abs(controls.rightX) > 0.2 || Math.abs(controls.rightY) > 0.2)
+    player2.dir = Math.atan2(controls.rightY, controls.rightX);
+
+  // === TIMERS ===
+  if (player2.fireTimer > 0) player2.fireTimer--;
+  if (player2.reloadTimer > 0) player2.reloadTimer--;
+
+  // === SHOOTING ===
+  let weapIdx = player2.inventory[player2.weaponIndex] || 0;
+  let weapon = WEAPONS[weapIdx];
+  if (player2.ammo[weapIdx] === 0 && player2.reloadTimer === 0 && !weapon.melee) {
+    player2.reloadTimer = weapon.reload;
+    playSound(reloadSound);
+    setTimeout(() => { player2.ammo[weapIdx] = weapon.mag; }, weapon.reload * 16);
+  }
+  if (controls.shoot && player2.fireTimer === 0 && player2.reloadTimer === 0) {
+    if (weapon.melee) {
+      let botsArr = cz.bots;
+      for (let bot of botsArr) if (bot.alive && dist(player2, bot) < (weapon.range || 35) + BOT_RADIUS) {
+        bot.hp -= weapon.dmg;
+        if (bot.hp <= 0) { bot.alive = false; player2.score += 200; }
+      }
+      player2.fireTimer = weapon.fireRate;
+    } else if ((player2.ammo[weapIdx] > 0 || weapon.cost === 0) || cheats.infiniteammo) {
+      // Make sure to pass player2's zone!
+      shootWeapon(player2, weapon, 'player2');
+      if (weapon.cost !== 0 && !cheats.infiniteammo) player2.ammo[weapIdx]--;
+      player2.fireTimer = (cheats.fastfire ? 2 : weapon.fireRate);
+    }
+  }
+  // Inventory scroll, equipment, reload -- as before
+  if (controls.inventoryLeft) scrollPlayer2Inventory(-1);
+  if (controls.inventoryRight) scrollPlayer2Inventory(1);
+  if (controls.use) useEquipmentPlayer2();
+  if (controls.reload && player2.reloadTimer === 0) {
+    player2.reloadTimer = weapon.reload;
+    playSound(reloadSound);
+    setTimeout(() => { player2.ammo[weapIdx] = weapon.mag; }, weapon.reload * 16);
+  }
+}
+
+// Inventory scrolling for player2
+function scrollPlayer2Inventory(dir) {
+  let max = Math.max(0, player2.inventory.length - INV_SLOTS_VIEW);
+  player2.inventoryScroll = clamp(player2.inventoryScroll + dir, 0, max);
+}
+function useEquipmentPlayer2() {
+  // Same logic as useEquipment, but for player2 and their equip array.
+}
+
+// 4. Enter/exit house logic
+function tryEnterHouse(playerObj) {
+  if (playerObj.insideHouse) return; // Already inside
+  let cz = getZone(playerObj.zone.x, playerObj.zone.y);
+  for (let house of cz.obstacles) {
+    if (house.isHouse && house.door) {
+      let px = playerObj.x, py = playerObj.y;
+      let dx = house.door.x + house.door.width / 2, dy = house.door.y + house.door.height / 2;
+      if (Math.abs(px - dx) < 20 && Math.abs(py - dy) < 24) {
+        // Enter house
+        playerObj.insideHouse = { zone: { x: playerObj.zone.x, y: playerObj.zone.y }, houseId: house.houseId };
+        // Place player in center of interior
+        playerObj.x = 650; playerObj.y = 400;
+        return;
+      }
+    }
+  }
+}
+
+function tryExitHouse(playerObj) {
+  if (!playerObj.insideHouse) return;
+  // When near the bottom of the interior (the "exit door"), teleport back to the village house door
+  if (playerObj.y > 400 + 30) {
+    let { zone, houseId } = playerObj.insideHouse;
+    let cz = getZone(zone.x, zone.y);
+    let house = cz.obstacles.find(h => h.houseId === houseId);
+    if (house) {
+      playerObj.zone.x = zone.x;
+      playerObj.zone.y = zone.y;
+      playerObj.x = house.door.x + house.door.width / 2;
+      playerObj.y = house.door.y + house.door.height + 10;
+    }
+    playerObj.insideHouse = null;
+  }
+}
+
+// In your main update loop:
+function update() {
+  updatePlayerMovement(); // Player 1 (mouse/keyboard)
+  if (twoPlayerMode) updatePlayer2Movement(); // Player 2 (gamepad)
+  if (!player.insideHouse && keys['e']) tryEnterHouse(player);
+  if (player.insideHouse) tryExitHouse(player);
+  if (shopOpen || paused) return;
+  let cz = getZone(player.zone.x, player.zone.y);
+  let dx = 0, dy = 0;
+  if (player.alive) {
+    if (keys['w']) dy -= 1;
+    if (keys['s']) dy += 1;
+    if (keys['a']) dx -= 1;
+    if (keys['d']) dx += 1;
+    let len = Math.hypot(dx, dy);
+    if (len) {
+      dx /= len; dy /= len;
+      let nx = player.x + dx * PLAYER_SPEED, ny = player.y + dy * PLAYER_SPEED;
+      let canMove = true;
+      for (let obs of cz.obstacles)
+        if (circleRectCollide(nx, ny, PLAYER_RADIUS, obs.x, obs.y, obs.w, obs.h)) canMove = false;
+      if (canMove) { player.x = nx; player.y = ny; }
+    }
+    let movedZone = false;
+    if (player.x<0) {player.zone.x--; player.x+=ZONE_W; movedZone=true;}
+    if (player.y<0) {player.zone.y--; player.y+=ZONE_H; movedZone=true;}
+    if (player.x>ZONE_W) {player.zone.x++; player.x-=ZONE_W; movedZone=true;}
+    if (player.y>ZONE_H) {player.zone.y++; player.y-=ZONE_H; movedZone=true;}
+    if (movedZone) cz = getZone(player.zone.x, player.zone.y);
+    resolvePlayerWallStuck();
+    player.dir = Math.atan2(mouse.y-player.y, mouse.x-player.x);
+    if (player.reloadTimer>0) player.reloadTimer--;
+    if (player.fireTimer>0) player.fireTimer--;
+    let invIdx = player.weaponIndex;
+    let weapIdx = player.inventory[invIdx] || 0;
+    let weapon = WEAPONS[weapIdx];
+    if (player.ammo[weapIdx]===0 && player.reloadTimer===0 && !weapon.melee) {
+    if (player.ammo[weapIdx] === 0 && player.reloadTimer === 0 && !weapon.melee) {
+      player.reloadTimer = weapon.reload;
+      playSound(reloadSound);
+      setTimeout(()=>{ player.ammo[weapIdx] = weapon.mag; }, weapon.reload*16);
+}
+    }
+    if (mouse.down && player.fireTimer===0 && player.reloadTimer===0) {
+      if (weapon.melee) {
+        let botsArr = cz.bots;
+        for (let bot of botsArr) if (bot.alive && dist(player, bot) < (weapon.range||35)+BOT_RADIUS) {
+          bot.hp -= weapon.dmg;
+          if (bot.hp<=0) {bot.alive=false; player.score+=200;}
+        }
+        player.fireTimer = weapon.fireRate;
+      } else if ((player.ammo[weapIdx]>0 || weapon.cost===0) || cheats.infiniteammo) {
+        shootWeapon(player, weapon, 'player');
+        if (weapon.cost!==0 && !cheats.infiniteammo) player.ammo[weapIdx]--;
+        player.fireTimer = (cheats.fastfire?2:weapon.fireRate);
+      }
+    }
+  }
+  for (let b of bullets) {
+    b.x += Math.cos(b.dir)*BULLET_SPEED;
+    b.y += Math.sin(b.dir)*BULLET_SPEED;
+    b.life--;
+    let obsArr = getZone(b.zoneX, b.zoneY).obstacles;
+    for (let obs of obsArr)
+      if (circleRectCollide(b.x, b.y, BULLET_RADIUS, obs.x, obs.y, obs.w, obs.h)) b.life=0;
+    if (b.explosive && b.life<58) {
+      let botsArr = getZone(b.zoneX, b.zoneY).bots;
+      for (let bot of botsArr)
+        if (bot.alive && dist(b, bot) < 60) {
+          bot.hp -= b.dmg*2;
+          if (bot.hp<=0) {bot.alive=false; player.score+=200;}
+        }
+      if (player.alive && dist(b, player)<60 && b.from!=='player') player.hp-=b.dmg*2;
+      b.life=0;
+    }
+    if (b.from==='player' && !b.explosive) {
+      let botsArr = getZone(b.zoneX, b.zoneY).bots;
+      for (let bot of botsArr)
+        if (bot.alive && dist(b, bot) < BOT_RADIUS+BULLET_RADIUS) {
+          bot.hp -= b.dmg;
+          b.life=0;
+          if (bot.hp<=0) {bot.alive=false; player.score+=200;}
+        }
+    } else if (b.from==='bot' && player.alive && player.zone.x===b.zoneX && player.zone.y===b.zoneY && dist(b, player)<PLAYER_RADIUS+BULLET_RADIUS) {
+      if (!cheats.godmode) player.hp-=b.dmg;
+      b.life=0;
+      if (player.hp<=0 && !cheats.godmode) player.alive=false;
+    }
+
+    // Player2 bullets hit bots
+    if (b.from === 'player2' && !b.explosive) {
+      let botsArr = getZone(b.zoneX, b.zoneY).bots;
+      for (let bot of botsArr)
+        if (bot.alive && dist(b, bot) < BOT_RADIUS + BULLET_RADIUS) {
+          bot.hp -= b.dmg;
+          b.life = 0;
+          if (bot.hp <= 0) { bot.alive = false; player2.score += 200; }
+        }
+    }
+    // Bot bullets hit player2
+    if (b.from === 'bot' && player2.alive && player2.zone.x === b.zoneX && player2.zone.y === b.zoneY && dist(b, player2) < PLAYER_RADIUS + BULLET_RADIUS) {
+      if (!cheats.godmode) player2.hp -= b.dmg;
+      b.life = 0;
+      if (player2.hp <= 0 && !cheats.godmode) player2.alive = false;
+    }
+    // Explosive logic: do the same as for player1 if you want both to damage bots/players
+    if (b.explosive && b.life < 58) {
+      let botsArr = getZone(b.zoneX, b.zoneY).bots;
+      for (let bot of botsArr)
+        if (bot.alive && dist(b, bot) < 60) {
+          bot.hp -= b.dmg * 2;
+          if (bot.hp <= 0) { bot.alive = false; }
+        }
+      if (player.alive && dist(b, player) < 60 && b.from !== 'player') player.hp -= b.dmg * 2;
+      if (player2.alive && dist(b, player2) < 60 && b.from !== 'player2') player2.hp -= b.dmg * 2;
+      b.life = 0;
+    }
+  }
+  bullets = bullets.filter(b=>b.life>0 && b.x>-30 && b.x<ZONE_W+30 && b.y>-30 && b.y<ZONE_H+30);
+  for (let eq of equipsOnMap) {
+    eq.x += Math.cos(eq.dir)*4;
+    eq.y += Math.sin(eq.dir)*4;
+    eq.timer--;
+    if (eq.timer===0) {
+      if (eq.effect==='explosion' || eq.effect==='fire') {
+        let cz = getZone(player.zone.x, player.zone.y);
+        let botsArr = cz.bots;
+        for (let bot of botsArr)
+          if (bot.alive && dist(eq, bot)<80) {
+            bot.hp -= eq.effect==='fire'?30:60;
+            if (bot.hp<=0) {bot.alive=false; player.score+=200;}
+          }
+        if (player.alive && dist(eq, player)<80 && eq.owner!=='player') player.hp-=eq.effect==='fire'?30:60;
+      }
+    }
+  }
+  equipsOnMap = equipsOnMap.filter(e=>e.timer>0);
+  let botsArr = cz.bots;
+  for (let bot of botsArr) if (bot.alive) {
+    let d = dist(bot, player);
+    let botSpeed = cheats.superbot ? BOT_SPEED*2.2 : BOT_SPEED;
+    let botHP = cheats.superbot ? 180 : 70;
+    bot.hp = Math.min(bot.hp, botHP);
+    if (player.alive && d < BOT_VIEW_DIST && lineOfSight(bot, player, cz.obstacles)) {
+      bot.dir = Math.atan2(player.y-bot.y, player.x-bot.x);
+      if (bot.shootCD<=0 && d>35) {
+        shootWeapon(bot, WEAPONS[0], 'bot');
+        bot.shootCD = BOT_SHOOT_COOLDOWN+Math.random()*60;
+      }
+      bot.shootCD--;
+      if (d>60) {
+        let dx=Math.cos(bot.dir), dy=Math.sin(bot.dir);
+        let nx=bot.x+dx*botSpeed, ny=bot.y+dy*botSpeed;
+        let canMove = true;
+        for (let obs of cz.obstacles)
+          if (circleRectCollide(nx, ny, BOT_RADIUS, obs.x, obs.y, obs.w, obs.h)) canMove=false;
+        if (canMove) {bot.x=nx; bot.y=ny;}
+      }
+    } else {
+      if (!bot.wander || bot.wanderTime<=0) {
+        bot.wander = Math.random()*Math.PI*2;
+        bot.wanderTime = 50+Math.random()*100;
+      }
+      let dx=Math.cos(bot.wander), dy=Math.sin(bot.wander);
+      let nx=bot.x+dx*botSpeed*0.5, ny=bot.y+dy*botSpeed*0.5;
+      let canMove = true;
+      for (let obs of cz.obstacles)
+        if (circleRectCollide(nx, ny, BOT_RADIUS, obs.x, obs.y, obs.w, obs.h)) canMove=false;
+      if (canMove) {bot.x=nx; bot.y=ny;}
+      bot.wanderTime--;
+    }
+    if (bot.shootCD>0) bot.shootCD--;
+  }
+}
+function shootWeapon(obj, weapon, from) {
+  for (let i=0;i<weapon.bullets;i++) {
+    let spread = weapon.spread*(Math.random()-0.5);
+    bullets.push({
+      x: obj.x + Math.cos(obj.dir)*22,
+      y: obj.y + Math.sin(obj.dir)*22,
+      dir: obj.dir + spread,
+      from: from,
+      dmg: weapon.dmg,
+      life: 60,
+      zoneX: (from==='player')?player.zone.x:obj.zoneX,
+      zoneY: (from==='player')?player.zone.y:obj.zoneY,
+      explosive: weapon.explosive
+    });
+  const idx = Math.floor(Math.random() * fireSounds.length);
+  playSound(fireSounds[idx]);
+  }
+}
+// --- DRAW ---
+function drawExplosion(x, y, radius, progress) {
+  // progress: 0 to 1, 0=just started, 1=faded
+  ctx.save();
+  ctx.globalAlpha = 0.6 * (1-progress);
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI*2);
+  ctx.fillStyle = "orange";
+  ctx.fill();
+  ctx.globalAlpha = 0.4 * (1-progress);
+  ctx.beginPath(); ctx.arc(x, y, radius*0.6, 0, Math.PI*2);
+  ctx.fillStyle = "yellow";
+  ctx.fill();
+  ctx.globalAlpha = 0.2 * (1-progress);
+  ctx.beginPath(); ctx.arc(x, y, radius*0.3, 0, Math.PI*2);
+  ctx.fillStyle = "white";
+  ctx.fill();
+  ctx.restore();
+}
+function drawCircle(x, y, r, color) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fillStyle = color; ctx.fill();
+}
+function drawRect(x, y, w, h, color) {ctx.fillStyle=color;ctx.fillRect(x,y,w,h);}
+function drawHPBar(x, y, hp, maxhp) {
+  ctx.fillStyle = "#900"; ctx.fillRect(x-20, y-28, 40, 6);
+  ctx.fillStyle = "#0f0"; ctx.fillRect(x-20, y-28, 40*hp/maxhp, 6);
+}
+// 6. Draw function: draw interior if player is inside
+function drawInterior(playerObj) {
+  // Draw a simple interior room
+  ctx.fillStyle = "#e6c69d";
+  ctx.fillRect(300, 200, 700, 400); // Room walls
+  ctx.fillStyle = "#b97a57";
+  ctx.fillRect(305, 205, 690, 390); // Room floor
+  // Door (exit)
+  ctx.fillStyle = "#333";
+  ctx.fillRect(650 - 24, 570, 48, 16);
+  // Player
+  drawCircle(playerObj.x, playerObj.y, PLAYER_RADIUS, playerObj === player ? "#fff" : "#fa4");
+  ctx.font = "20px monospace";
+  ctx.fillStyle = "#222";
+  ctx.fillText("Interior", 610, 230);
+  ctx.fillText("Walk down to exit", 590, 250);
+}
+
+
+// 8. Movement control in the interior (allow up/down/left/right, but restrict exit to bottom)
+function updatePlayerInteriorMovement(playerObj, controlX, controlY) {
+  // Only allow movement within room bounds
+  let nx = playerObj.x + controlX * PLAYER_SPEED;
+  let ny = playerObj.y + controlY * PLAYER_SPEED;
+  // Room bounds
+  if (nx > 320 && nx < 980 && ny > 220 && ny < 580) {
+    playerObj.x = nx;
+    playerObj.y = ny;
+  }
+}
+function draw() {
+  // --- Interior check: draw interior room if inside a house ---
+  if (player.insideHouse) {
+    drawInterior(player);
+    return;
+  }
+  if (player2 && player2.insideHouse) {
+    drawInterior(player2);
+    return;
+  }
+
+  // --- Outside world ---
+  ctx.clearRect(0,0,ZONE_W,ZONE_H);
+  let cz = getZone(player.zone.x, player.zone.y);
+
+  // Draw obstacles (houses with doors + regular)
+  for (let obs of cz.obstacles) {
+    if (obs.isHouse) {
+      drawRect(obs.x, obs.y, obs.w, obs.h, "#b97a57"); // House color
+      if (obs.door) {
+        ctx.fillStyle = "#333";
+        ctx.fillRect(obs.door.x, obs.door.y, obs.door.width, obs.door.height);
+      }
+    } else {
+      drawRect(obs.x, obs.y, obs.w, obs.h, "#666");
+    }
+  }
+
+  // Draw bullets
+  for (let b of bullets)
+    if (b.zoneX===player.zone.x && b.zoneY===player.zone.y)
+      drawCircle(b.x, b.y, BULLET_RADIUS, b.from==='player'?WEAPONS[player.inventory[player.weaponIndex]].color:"#f55");
+
+  // Draw equipment on map
+  for (let eq of equipsOnMap)
+    if (Math.abs(player.zone.x) < 100 && Math.abs(player.zone.y) < 100)
+      drawCircle(eq.x, eq.y, eq.radius, eq.color);
+
+  // Draw bots
+  for (let bot of cz.bots) if (bot.alive) {
+    drawCircle(bot.x, bot.y, BOT_RADIUS, "#5cf");
+    drawHPBar(bot.x, bot.y, bot.hp, cheats.superbot?180:70);
+    ctx.save(); ctx.translate(bot.x, bot.y); ctx.rotate(bot.dir);
+    ctx.fillStyle="#222"; ctx.fillRect(10,-4,16,8); ctx.restore();
+  }
+
+  // Draw player 1
+  if (player && player.alive) {
+    drawCircle(player.x, player.y, PLAYER_RADIUS, WEAPONS[player.inventory[player.weaponIndex]].color);
+    drawHPBar(player.x, player.y, player.hp, 200);
+    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.dir);
+    ctx.fillStyle="#222"; ctx.fillRect(10,-4,18,8); ctx.restore();
+    ctx.font = "16px monospace";
+    ctx.fillStyle = "#fff";
+    ctx.fillText("Player 1", player.x-24, player.y-28);
+  }
+
+  // Draw player 2 if enabled
+  if (twoPlayerMode && player2 && player2.alive) {
+    drawCircle(player2.x, player2.y, PLAYER_RADIUS, "#fa4");
+    drawHPBar(player2.x, player2.y, player2.hp, 200);
+    ctx.save(); ctx.translate(player2.x, player2.y); ctx.rotate(player2.dir);
+    ctx.fillStyle="#222"; ctx.fillRect(10,-4,18,8); ctx.restore();
+    ctx.font = "16px monospace";
+    ctx.fillStyle = "#fa4";
+    ctx.fillText("Player 2", player2.x-24, player2.y-28);
+  }
+
+  // --- HUD ---
+  ctx.fillStyle="#fff"; ctx.font="20px sans-serif";
+  ctx.fillText("Score: "+player.score, 900, 28);
+  ctx.fillText("Zone: ["+player.zone.x+","+player.zone.y+"]", 900, 56);
+  ctx.fillText("HP: "+(player.hp>0?player.hp:0), 900, 84);
+  ctx.fillText("Armor: "+(player.armor||0), 900, 112);
+
+  // Inventory bar
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle="#222";
+  ctx.fillRect(0,0,ZONE_W,40);
+  ctx.restore();
+
+  ctx.font="18px sans-serif";
+  let x=10;
+  let inv = player.inventory;
+  let scroll = player.inventoryScroll;
+  for (let i=scroll;i<Math.min(inv.length, scroll+INV_SLOTS_VIEW);i++) {
+    let idx = inv[i];
+    let w = WEAPONS[idx];
+    let sel = (player.weaponIndex===i);
+    ctx.fillStyle = sel?"#fff":w.color;
+    ctx.fillText(((i-scroll+1)%10)+". "+w.name+ (w.melee?" [Melee]": (idx===0?" ∞": " ["+(player.ammo[idx]||0)+"/"+w.mag+"]")), x, 28);
+    if (sel) {
+      ctx.strokeStyle="#ff0"; ctx.lineWidth=2;
+      ctx.strokeRect(x-6,6,170,28);
+    }
+    x += 170;
+  }
+
+  ctx.font="15px monospace";
+  ctx.fillStyle="#ccc";
+  ctx.fillText("B/Shop: Open shop | [ / ]: Inventory | G/E: Use equipment", x+10, 28);
+
+  ctx.font="15px sans-serif";
+  ctx.fillStyle="#0ff";
+  let eqx = 10, eqy = 60;
+  for (let i=0;i<player.equip.length;i++) {
+    let idx = player.equip[i], e = EQUIPMENT[idx];
+    let cnt = player.equipCounts[idx];
+    ctx.fillStyle = e.color;
+    ctx.fillText(e.name+" ("+cnt+")", eqx, eqy);
+    eqy += 18;
+  }
+
+  // Death overlay
+  if (!player.alive) {
+    ctx.fillStyle="#f44";
+    ctx.font="50px sans-serif";
+    ctx.fillText("You Died!", 280, 320);
+    ctx.font="30px sans-serif";
+    ctx.fillText("Press R or Restart to play again", 210, 360);
+  }
+
+  // Version watermark
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle="#fff";
+  ctx.font="20px monospace";
+  ctx.fillText("CS:GO 2D "+VERSION, ZONE_W-270, ZONE_H-14);
+  ctx.restore();
+}
+// --- GAME LOOP ---
+function loop() {
+  if (!inGame) return;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+// --- MOVEMENT AND KEYBOARD HANDLING ---
+let keys = {};
+function updatePlayerMovement() {/* movement handled in update() */}
+window.addEventListener('keydown', function(e) {
+  keys[e.key.toLowerCase()] = true;
+  if (inGame && !paused && !shopOpen) {
+    if (!isNaN(e.key) && e.key !== '0') {
+      let slot = parseInt(e.key) - 1 + (player.inventoryScroll || 0);
+      if (slot >= 0 && slot < player.inventory.length) player.weaponIndex = slot;
+    }
+    if (e.key === '[') scrollInventory(-1);
+    if (e.key === ']') scrollInventory(1);
+    if (e.key.toLowerCase() === 'g' || e.key.toLowerCase() === 'e') useEquipment();
+    if (e.key.toLowerCase() === 'b') toggleShop();
+    if ((e.key.toLowerCase() === 'r') && !player.alive) resetGame();
+  }
+});
+window.addEventListener('keyup', function(e) {
+  keys[e.key.toLowerCase()] = false;
+});
+canvas.addEventListener('mousemove', function(e) {
+  let rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+canvas.addEventListener('mousedown', function() { mouse.down = true; });
+canvas.addEventListener('mouseup', function() { mouse.down = false; });
+// --- MENUS ---
+function notify(msg){ notifDOM.innerText=msg; notifDOM.style.display='block'; clearTimeout(notifTimeout); notifTimeout=setTimeout(()=>{notifDOM.style.display='none';},2600);}
+document.addEventListener('keydown', e => {
+  if (e.key === "Escape") {
+    if (paused) resumeGame();
+    else if (inGame && !shopOpen) pauseMenu();
+  }
+});
+// --- CHEATS BUTTONS ---
+function renderCheatBtns(){
+  cheatBtnsDOM.innerHTML='';
+  CHEAT_CODES.forEach((c,idx)=>{
+    let btn = document.createElement('button');
+    btn.innerText = c.label;
+    btn.className = 'cheatBtn';
+    btn.onclick = ()=>{ c.fn(); cheatActive=true; cheatsEnabledDOM.style.display='block';};
+    cheatBtnsDOM.appendChild(btn);
+    let hint = document.createElement('div'); hint.className='cheatHint'; hint.innerText=c.desc; cheatBtnsDOM.appendChild(hint);
+  });
+}
+cheatInputDOM.onkeydown = function(e){
+  if(e.key==='Enter'){ let code = cheatInputDOM.value.trim().toLowerCase();
+    let c = CHEAT_CODES.find(a=>a.code===code); if(c){ c.fn(); cheatActive=true; cheatsEnabledDOM.style.display='block'; cheatInputDOM.value='';} else notify('Invalid cheat code!'); }
+};
+function showPanel(id){ document.getElementById(id).style.display='flex'; }
+function hidePanel(id){ document.getElementById(id).style.display='none'; }
+function showInstructions(){ hidePanel('mainMenu'); showPanel('descPanel'); }
+function showCredits(){ hidePanel('mainMenu'); showPanel('creditsPanel'); }
+function showCheatPanel(){ hidePanel('mainMenu'); hidePanel('pauseMenu'); cheatPanelDOM.style.display='flex'; cheatInputDOM.value=''; renderCheatBtns();}
+function pauseMenu(){ if(!inGame)return; paused=true; pauseMenuDOM.style.display='flex'; }
+function resumeGame(){ paused=false; pauseMenuDOM.style.display='none'; }
+function toMainMenu(){ inGame=false; paused=false; mainMenuDOM.style.display='flex'; canvas.style.display='none'; setBtnsVisible(false); pauseMenuDOM.style.display='none'; shopOverlayDOM.style.display='none'; }
+function startGame(){
+  inGame=true; paused=false; mainMenuDOM.style.display='none'; canvas.style.display='block';
+  setBtnsVisible(true); resetGame();
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
